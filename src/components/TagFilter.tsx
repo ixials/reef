@@ -27,6 +27,15 @@ export function TagFilter({
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
+  useEffect(() => {
+    const existing = new Set(
+      Object.values(tagSections).flatMap((section) => Object.keys(section)),
+    );
+    if (selectedTags.some((t) => !existing.has(t))) {
+      onChange(selectedTags.filter((t) => existing.has(t)));
+    }
+  }, [tagSections, selectedTags, onChange]);
+
   const toggle = (tag: string) => {
     onChange(
       selectedTags.includes(tag)
