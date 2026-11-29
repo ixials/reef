@@ -224,6 +224,12 @@ Object.entries(COUNTRY_NAMES).forEach(([code, name]) => {
   NAME_TO_CODE[name.toLowerCase()] = code;
 });
 
+const NAME_ALIASES: Record<string, string> = {
+  america: "US",
+};
+
+Object.assign(NAME_TO_CODE, NAME_ALIASES);
+
 export function WorldMap({ books, tagSections, period, onExportReady }: Props) {
   const now = new Date();
   const year = now.getFullYear();
@@ -294,7 +300,9 @@ export function WorldMap({ books, tagSections, period, onExportReady }: Props) {
         };
       }
 
-      countryData[code].books.push(book);
+      if (!countryData[code].books.includes(book)) {
+        countryData[code].books.push(book);
+      }
     });
   });
 
@@ -527,7 +535,7 @@ export function WorldMap({ books, tagSections, period, onExportReady }: Props) {
 
               {(tooltip.books?.length ?? 0) > 0 && (
                 <div className="flex flex-col gap-1 mt-1">
-                  {(tooltip.books ?? []).map((b, i) => (
+                  {(tooltip.books ?? []).slice(0, 5).map((b, i) => (
                     <div key={i} className="flex items-start gap-2">
                       <span
                         className="w-2.5 h-2.5 rounded-full shrink-0 inline-block mt-1"
@@ -541,6 +549,12 @@ export function WorldMap({ books, tagSections, period, onExportReady }: Props) {
                       </span>
                     </div>
                   ))}
+
+                  {(tooltip.books?.length ?? 0) > 5 && (
+                    <span className="text-[12px] text-reef-default">
+                      ({(tooltip.books?.length ?? 0) - 5} more)
+                    </span>
+                  )}
                 </div>
               )}
             </div>
