@@ -1,5 +1,21 @@
 import { useState } from "react";
 import { C } from "../colors";
+import {
+  DndContext,
+  closestCenter,
+  MouseSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  verticalListSortingStrategy,
+  useSortable,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 
 export type TagSections = Record<string, Record<string, string>>;
 
@@ -24,6 +40,62 @@ interface Props {
   onClose: () => void;
 }
 
+function SortableTagRow({
+  tag,
+  color,
+  onDelete,
+}: {
+  tag: string;
+  color: string;
+  onDelete: () => void;
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: tag });
+
+  return (
+    <div
+      ref={setNodeRef}
+      {...attributes}
+      {...listeners}
+      style={{
+        // x is pinned to 0 so rows only move up and down
+        transform: CSS.Translate.toString(transform && { ...transform, x: 0 }),
+        transition,
+        position: "relative",
+        zIndex: isDragging ? 10 : undefined,
+        WebkitTouchCallout: "none",
+      }}
+      className="flex items-center gap-2 cursor-grab active:cursor-grabbing select-none"
+    >
+      <span
+        className="inline-block w-3 h-3 rounded-sm shrink-0"
+        style={{ background: color }}
+      />
+      <span
+        className="text-[12px] px-2 py-0.5 rounded"
+        style={{ background: color, color: C.bg }}
+      >
+        {tag}
+      </span>
+      <span className="text-[10px] text-reef-text/30 font-mono flex-1">
+        {color.toUpperCase()}
+      </span>
+      <button
+        onClick={onDelete}
+        className="text-[14px] text-reef-text/25 hover:text-reef-theme cursor-pointer"
+      >
+        ×
+      </button>
+    </div>
+  );
+}
+
 export function TagModal({ customTags, onSave, onClose }: Props) {
   const [tags, setTags] = useState<TagSections>(
     JSON.parse(JSON.stringify(customTags)),
@@ -32,6 +104,26 @@ export function TagModal({ customTags, onSave, onClose }: Props) {
   const [newSection, setNewSection] = useState("");
   const [newTagName, setNewTagName] = useState<Record<string, string>>({});
   const [newTagColor, setNewTagColor] = useState<Record<string, string>>({});
+
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 200, tolerance: 8 },
+    }),
+  );
+
+  const handleDragEnd = (section: string, { active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return;
+    setTags((prev) => {
+      const entries = Object.entries(prev[section]);
+      const from = entries.findIndex(([name]) => name === active.id);
+      const to = entries.findIndex(([name]) => name === over.id);
+      return {
+        ...prev,
+        [section]: Object.fromEntries(arrayMove(entries, from, to)),
+      };
+    });
+  };
 
   const addSection = () => {
     const key = newSection.trim().toLowerCase();
@@ -108,29 +200,25 @@ export function TagModal({ customTags, onSave, onClose }: Props) {
               </div>
 
               <div className="px-3 py-2 space-y-1.5">
-                {Object.entries(sectionTags).map(([tag, color]) => (
-                  <div key={tag} className="flex items-center gap-2">
-                    <span
-                      className="inline-block w-3 h-3 rounded-sm shrink-0"
-                      style={{ background: color }}
-                    />
-                    <span
-                      className="text-[12px] px-2 py-0.5 rounded"
-                      style={{ background: color, color: C.bg }}
-                    >
-                      {tag}
-                    </span>
-                    <span className="text-[10px] text-reef-text/30 font-mono flex-1">
-                      {color.toUpperCase()}
-                    </span>
-                    <button
-                      onClick={() => deleteTag(section, tag)}
-                      className="text-[14px] text-reef-text/25 hover:text-reef-theme cursor-pointer"
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
+                <DndContext
+                  sensors={sensors}
+                  collisionDetection={closestCenter}
+                  onDragEnd={(e) => handleDragEnd(section, e)}
+                >
+                  <SortableContext
+                    items={Object.keys(sectionTags)}
+                    strategy={verticalListSortingStrategy}
+                  >
+                    {Object.entries(sectionTags).map(([tag, color]) => (
+                      <SortableTagRow
+                        key={tag}
+                        tag={tag}
+                        color={color}
+                        onDelete={() => deleteTag(section, tag)}
+                      />
+                    ))}
+                  </SortableContext>
+                </DndContext>
 
                 <div className="flex items-center gap-3 pt-1 pb-1 min-w-0">
                   <span
